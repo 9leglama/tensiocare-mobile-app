@@ -1,8 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-// Replace with your actual backend URL (e.g., http://localhost:5000/api or your LAN IP)
-export const API_URL = 'http://localhost:5000/api';
+export const API_URL = 'https://tensiocare-api.onrender.com/api';
 
 const TOKEN_KEY = 'auth_token';
 
