@@ -35,7 +35,6 @@ export function evaluateRisk(
   const symptomeAvcSevere = symptomesActifs.some(
     (s) => SYMPTOMES_AVC.includes(s.symptom) && s.severity >= 5
   );
-  const aDesSymptomes = symptomesActifs.length > 0;
 
   // 1. Urgence (911)
   const seuilUrgenceSys = isObstetric ? 160 : 180;
@@ -53,10 +52,16 @@ export function evaluateRisk(
   }
 
   // 2. Risque élevé
-  const seuilEleveSys = isObstetric ? 140 : 160;
-  const seuilEleveDia = isObstetric ? 90 : 100;
+  const seuilEleveSys = 140;
+  const seuilEleveDia = 90;
+  const pressionPulsee = systolique - diastolique;
+  const pressionPulseeAnormale = pressionPulsee > 60 || pressionPulsee < 20;
 
-  if (systolique >= seuilEleveSys || diastolique >= seuilEleveDia || (systolique >= 140 && aDesSymptomes)) {
+  if (
+    systolique >= seuilEleveSys ||
+    diastolique >= seuilEleveDia ||
+    pressionPulseeAnormale
+  ) {
     return {
       level: 'eleve',
       title: 'Tension élevée',

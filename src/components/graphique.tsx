@@ -2,7 +2,13 @@ import { useTheme } from '@/styles/ThemeContext';
 import { API_URL, getToken } from '@/utils/api';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { LineChart } from 'react-native-chart-kit';
 
 interface Mesure {
@@ -11,7 +17,17 @@ interface Mesure {
   pouls: number;
   dateHeure: string;
   heure: string;
+  timestamp: number;
 }
+
+type PeriodKey = '7d' | '30d' | '90d';
+
+// Defines selectable timeframe filters displayed beneath the chart
+const PERIOD_OPTIONS: { key: PeriodKey; label: string; days: number }[] = [
+  { key: '7d', label: '7 jours', days: 7 },
+  { key: '30d', label: '30 jours', days: 30 },
+  { key: '90d', label: '3 mois', days: 90 },
+];
 
 // Limits the number of X-axis date labels shown on the chart
 const MAX_LABELS = 5;
@@ -21,6 +37,7 @@ export default function Graphique() {
   const { colors, globalStyles } = useTheme();
   const { width: windowWidth } = useWindowDimensions();
   const [mesures, setMesures] = useState<Mesure[]>([]);
+  const [period, setPeriod] = useState<PeriodKey>('30d');
   const [loading, setLoading] = useState(true);
   const [containerWidth, setContainerWidth] = useState(Math.max(windowWidth - 76, 260));
 
@@ -64,6 +81,7 @@ export default function Graphique() {
               heure: validDate
                 ? date.toLocaleDateString([], { day: '2-digit', month: '2-digit' })
                 : '',
+              timestamp: validDate ? date.getTime() : 0,
             };
           });
 
@@ -107,16 +125,20 @@ export default function Graphique() {
     );
   }
 
-  const isEmpty = mesures.length === 0;
+  const selectedDays = PERIOD_OPTIONS.find((p) => p.key === period)?.days ?? 30;
+  const cutoffMs = Date.now() - selectedDays * 24 * 60 * 60 * 1000;
+  const filteredMesures = mesures.filter((m) => m.timestamp >= cutoffMs);
 
-  let rawLabels = mesures.map((m) => m.heure);
-  let systData = mesures.map((m) => m.systolique);
-  let diastData = mesures.map((m) => m.diastolique);
+  const isEmpty = filteredMesures.length === 0;
 
-  if (mesures.length === 1) {
-    rawLabels = [mesures[0].heure, mesures[0].heure];
-    systData = [mesures[0].systolique, mesures[0].systolique];
-    diastData = [mesures[0].diastolique, mesures[0].diastolique];
+  let rawLabels = filteredMesures.map((m) => m.heure);
+  let systData = filteredMesures.map((m) => m.systolique);
+  let diastData = filteredMesures.map((m) => m.diastolique);
+
+  if (filteredMesures.length === 1) {
+    rawLabels = [filteredMesures[0].heure, filteredMesures[0].heure];
+    systData = [filteredMesures[0].systolique, filteredMesures[0].systolique];
+    diastData = [filteredMesures[0].diastolique, filteredMesures[0].diastolique];
   }
 
   // Thin out X-axis labels so they stay readable as values grow
@@ -127,8 +149,8 @@ export default function Graphique() {
     return index === 0 || isLast || isStep ? label : '';
   });
 
-  const strokeWidth = mesures.length > 20 ? 2 : 3;
-  const dotRadius = mesures.length > 15 ? '2' : '4';
+  const strokeWidth = filteredMesures.length > 20 ? 2 : 3;
+  const dotRadius = filteredMesures.length > 15 ? '2' : '4';
 
   const chartData = isEmpty
     ? {
@@ -188,7 +210,7 @@ export default function Graphique() {
         data={chartData}
         width={containerWidth}
         height={210}
-        withDots={!isEmpty && mesures.length <= 25}
+        withDots={!isEmpty && filteredMesures.length <= 25}
         withShadow={false}
         chartConfig={{
           backgroundColor: surfaceTint,
@@ -213,9 +235,43 @@ export default function Graphique() {
 
       {isEmpty && (
         <Text style={[globalStyles.body, { textAlign: 'center', marginTop: 6, fontSize: 13 }]}>
-          Aucune mesure enregistrée
+          {mesures.length === 0
+            ? 'Aucune mesure enregistrée'
+            : 'Aucune mesure sur cette période'}
         </Text>
       )}
+
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        {PERIOD_OPTIONS.map((opt) => {
+          const isSelected = period === opt.key;
+          return (
+            <TouchableOpacity
+              key={opt.key}
+              activeOpacity={0.75}
+              onPress={() => setPeriod(opt.key)}
+              style={{
+                flex: 1,
+                height: 34,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: isSelected ? primary : surface,
+                borderWidth: 1,
+                borderColor: isSelected ? primary : border,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '600',
+                  color: isSelected ? '#FFFFFF' : textMuted,
+                }}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
     </View>
   );
 }

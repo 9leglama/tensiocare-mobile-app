@@ -49,7 +49,6 @@ export function evaluateRisk(
     (s) => SYMPTOMES_AVC.includes(s.symptom) && Number(s.severity) >= 5
   );
   const symptomeAvcSevere = avcSeveres.length > 0;
-  const aDesSymptomes = symptomesActifs.length > 0;
 
   // 1. Urgence
   const seuilUrgenceSys = isObstetric ? 160 : 180;
@@ -79,13 +78,17 @@ export function evaluateRisk(
   }
 
   // 2. Risque élevé
-  const seuilEleveSys = isObstetric ? 140 : 160;
-  const seuilEleveDia = isObstetric ? 90 : 100;
+  const seuilEleveSys = 140;
+  const seuilEleveDia = 90;
+  const pressionPulsee = systolique - diastolique;
+  const pressionPulseeElevee = pressionPulsee > 60;
+  const pressionPulseeBasse = pressionPulsee < 20;
 
   if (
     systolique >= seuilEleveSys ||
     diastolique >= seuilEleveDia ||
-    (systolique >= 140 && aDesSymptomes)
+    pressionPulseeElevee ||
+    pressionPulseeBasse
   ) {
     const triggers: string[] = [];
     if (systolique >= seuilEleveSys) {
@@ -94,8 +97,11 @@ export function evaluateRisk(
     if (diastolique >= seuilEleveDia) {
       triggers.push(`Diastolique élevée (${diastolique} mmHg ≥ ${seuilEleveDia})`);
     }
-    if (systolique >= 140 && aDesSymptomes) {
-      triggers.push(`Tension élevée (${systolique}/${diastolique} mmHg) avec symptômes`);
+    if (pressionPulseeElevee) {
+      triggers.push(`Pression pulsée élevée (${pressionPulsee} mmHg > 60)`);
+    }
+    if (pressionPulseeBasse) {
+      triggers.push(`Pression pulsée basse (${pressionPulsee} mmHg < 20)`);
     }
 
     return {
