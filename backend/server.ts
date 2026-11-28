@@ -1,0 +1,324 @@
+import bcrypt from 'bcryptjs';
+import cors from 'cors';
+import 'dotenv/config';
+import express, { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+
+import auth, { AuthRequest } from './middleware/auth';
+import doctorAuth from './middleware/doctorAuth';
+import Alert from './models/Alert';
+import HealthLog from './models/HealthLog';
+import User from './models/User';
+import { evaluateRisk } from './utils/riskEvaluation';
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const MONGO_URI = process.env.MONGO_URI;
+const JWT_SECRET = process.env.JWT_SECRET;
+const PORT = process.env.PORT || 5000;
+
+if (!MONGO_URI || !JWT_SECRET) {
+  console.error('Missing MONGO_URI or JWT_SECRET in .env');
+  process.exit(1);
+}
+
+mongoose
+  .connect(MONGO_URI)
+  .then(() => console.log('MongoDB connected'))
+  .catch((err) => console.error('MongoDB error:', err));
+
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.json({
+    status: 'ok',
+    db: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+  });
+});
+
+// 1. Register patient + save questionnaire results
+app.post('/api/auth/register', async (req: Request, res: Response) => {
+  try {
+    const { email, password, profile, group, registrationAnswers } = req.body;
+    
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Invalid email format' });
+    }
+    if (!password || password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+
+    const existing = await User.findOne({ email });
+    if (existing) {
+      return res.status(400).json({ error: 'Email already registered' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const user = await User.create({
+      email,
+      passwordHash,
+      profile,
+      group,
+      registrationAnswers,
+    });
+
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' });
+
+    res.status(201).json({
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        group: user.group,
+        profile: user.profile,
+      },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// 2. Login + return patient profile and historical logs
+app.post('/api/auth/login', async (req: Request, res: Response) => {
+  try {
+    const { email, password } = req.body;
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' });
+    const history = await HealthLog.find({ userId: user._id }).sort({ recordedAt: -1 });
+
+    res.json({
+      token,
+      user: {
+        id: user._id,
+        email: user.email,
+        group: user.group,
+        profile: user.profile,
+      },
+      history,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// 3. Save a new blood pressure + symptoms entry and auto-create doctor alert if needed (Protected)
+app.post('/api/logs', auth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { tension, symptoms } = req.body;
+    if (!tension) {
+      return res.status(400).json({ error: 'Missing tension data' });
+    }
+
+    const systolique = Number(tension.systolique);
+    const dyastolique = Number(tension.dyastolique ?? tension.diastolique);
+    const pouls = Number(tension.pouls);
+
+    if (!Number.isFinite(systolique) || !Number.isFinite(dyastolique) || !Number.isFinite(pouls)) {
+      return res.status(400).json({ error: 'Invalid tension values' });
+    }
+
+    const user = await User.findById(req.userId).select('email group');
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const normalizedSymptoms = Array.isArray(symptoms) ? symptoms : [];
+    const risk = evaluateRisk(systolique, dyastolique, normalizedSymptoms, user.group);
+
+    const log = await HealthLog.create({
+      userId: req.userId,
+      tension: {
+        systolique,
+        dyastolique,
+        pouls,
+      },
+      symptoms: normalizedSymptoms,
+      riskLevel: risk.level,
+      alertSent: false,
+    });
+
+    let alert = null;
+    if (risk.isEmergency) {
+      alert = await Alert.create({
+        userId: user._id,
+        healthLogId: log._id,
+        patientEmail: user.email,
+        tension: {
+          systolique,
+          dyastolique,
+          pouls,
+        },
+        activeSymptoms: risk.activeSymptoms,
+        triggers: risk.triggers,
+        status: 'unread',
+      });
+
+      log.alertSent = true;
+      log.alertId = alert._id;
+      await log.save();
+    }
+
+    res.status(201).json({
+      ...log.toObject(),
+      risk,
+      alert,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// 4. Fetch historical logs for the logged-in patient (Protected)
+app.get('/api/logs', auth, async (req: AuthRequest, res: Response) => {
+  try {
+    const logs = await HealthLog.find({ userId: req.userId }).sort({ recordedAt: -1 });
+    res.json(logs);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// 5. Fetch alerts sent for the logged-in patient (Protected)
+app.get('/api/alerts/mine', auth, async (req: AuthRequest, res: Response) => {
+  try {
+    const alerts = await Alert.find({ userId: req.userId }).sort({ createdAt: -1 });
+    res.json(alerts);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// 6. Doctor API: List alerts across granted patients (or all patients)
+app.get('/api/doctor/alerts', doctorAuth, async (req: Request, res: Response) => {
+  try {
+    const filter: Record<string, unknown> = {};
+
+    const rawUserIds = typeof req.query.userIds === 'string' ? req.query.userIds : '';
+    const rawUserId = typeof req.query.userId === 'string' ? req.query.userId : '';
+
+    if (rawUserIds.trim()) {
+      const ids = rawUserIds
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const invalidId = ids.find((id) => !mongoose.Types.ObjectId.isValid(id));
+      if (invalidId) {
+        return res.status(400).json({ error: `Invalid userId in userIds: ${invalidId}` });
+      }
+      filter.userId = { $in: ids };
+    } else if (rawUserId.trim()) {
+      if (!mongoose.Types.ObjectId.isValid(rawUserId.trim())) {
+        return res.status(400).json({ error: 'Invalid userId' });
+      }
+      filter.userId = rawUserId.trim();
+    }
+
+    const rawStatus = typeof req.query.status === 'string' ? req.query.status : '';
+    if (rawStatus.trim()) {
+      const allowedStatuses = ['unread', 'read', 'acknowledged', 'resolved'];
+      const statuses = rawStatus
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const invalidStatus = statuses.find((s) => !allowedStatuses.includes(s));
+      if (invalidStatus) {
+        return res.status(400).json({ error: `Invalid status: ${invalidStatus}` });
+      }
+      filter.status = statuses.length === 1 ? statuses[0] : { $in: statuses };
+    }
+
+    const parsedLimit = Number(req.query.limit);
+    const limit =
+      Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 200) : 50;
+
+    const alerts = await Alert.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .populate('userId', 'email group profile');
+
+    res.json(alerts);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// 7. Doctor API: Update alert status (read / acknowledged / resolved) and optional doctor note
+app.patch('/api/doctor/alerts/:id', doctorAuth, async (req: Request, res: Response) => {
+  try {
+    const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid alert ID' });
+    }
+
+    const { status, doctorNote } = req.body;
+    const update: Record<string, unknown> = {};
+
+    if (status !== undefined) {
+      const allowedStatuses = ['unread', 'read', 'acknowledged', 'resolved'];
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({ error: `Invalid status: ${status}` });
+      }
+      update.status = status;
+      const now = new Date();
+      if (status === 'read') update.readAt = now;
+      if (status === 'acknowledged') {
+        update.acknowledgedAt = now;
+      }
+      if (status === 'resolved') {
+        update.resolvedAt = now;
+      }
+    }
+
+    if (typeof doctorNote === 'string') {
+      update.doctorNote = doctorNote.trim();
+    }
+
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({ error: 'No valid fields to update' });
+    }
+
+    const alert = await Alert.findByIdAndUpdate(id, { $set: update }, { new: true });
+    if (!alert) {
+      return res.status(404).json({ error: 'Alert not found' });
+    }
+
+    res.json(alert);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+app.get('/api/auth/me', auth, async (req: AuthRequest, res: Response) => {
+  try {
+    const user = await User.findById(req.userId).select('email group profile');
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    res.json(user);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
