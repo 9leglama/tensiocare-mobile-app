@@ -4,8 +4,10 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Image, SafeAreaView, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
+// Validates basic email format before submission
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Renders the login screen and stores the JWT token after authentication
 export default function Login() {
   const { globalStyles } = useTheme();
   const [email, setEmail] = useState('');

@@ -1,10 +1,7 @@
 import crypto from 'crypto';
 import { NextFunction, Request, Response } from 'express';
 
-/**
- * Protects doctor-facing API routes with a shared API key (`DOCTOR_API_KEY` in backend/.env).
- * Pass it via the `x-api-key` header from the doctor website backend.
- */
+// Verifies the doctor API key header to protect doctor-only routes
 export default function doctorAuth(req: Request, res: Response, next: NextFunction) {
   const configuredKey = process.env.DOCTOR_API_KEY;
   if (!configuredKey) {

@@ -12,6 +12,7 @@ interface PatientAlert {
   doctorNote?: string;
 }
 
+// Maps MongoDB alert statuses to French labels displayed on the risk card
 const ALERT_STATUS_LABELS: Record<PatientAlert['status'], string> = {
   unread: 'Notification envoyée au médecin (en attente)',
   read: 'Notification vue par votre médecin',
@@ -19,6 +20,7 @@ const ALERT_STATUS_LABELS: Record<PatientAlert['status'], string> = {
   resolved: 'Alerte résolue par votre médecin',
 };
 
+// Displays the latest reading's risk level and live doctor alert status on the home screen
 export default function RiskCard() {
   const { colors, globalStyles } = useTheme();
   const [risk, setRisk] = useState<RiskResult | null>(null);

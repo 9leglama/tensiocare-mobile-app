@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 
+// Defines the MongoDB schema for patient blood pressure and symptom entries
 const healthLogSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   tension: {
@@ -18,6 +19,8 @@ const healthLogSchema = new mongoose.Schema({
   recordedAt: { type: Date, default: Date.now },
 });
 
+// Indexes logs by patient and newest timestamp first
 healthLogSchema.index({ userId: 1, recordedAt: -1 });
 
+// Exports the HealthLog Mongoose model
 module.exports = mongoose.model('HealthLog', healthLogSchema);

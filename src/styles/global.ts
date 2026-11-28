@@ -1,6 +1,7 @@
 import { Platform, StyleSheet, TextStyle } from 'react-native';
 
 
+// Defines shared font families and weights across platforms
 export const typography = {
   regularFamily: Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' }),
   boldFamily: Platform.select({ ios: 'System', android: 'Roboto', default: 'sans-serif' }),
@@ -8,6 +9,7 @@ export const typography = {
   mediumWeight: '500' as TextStyle['fontWeight'],
 };
 
+// Defines the light mode color palette
 export const lightColors = {
   primary: '#20C3AF',        // UI kit mint-teal
   primaryDark: '#199E8E',
@@ -25,6 +27,7 @@ export const lightColors = {
   danger: '#E85D56',         // High-contrast coral-red
 };
 
+// Defines the dark mode color palette
 export const darkColors: typeof lightColors = {
   primary: '#20C3AF',
   primaryDark: '#199E8E',
@@ -44,6 +47,7 @@ export const darkColors: typeof lightColors = {
 
 export type ThemeColors = typeof lightColors;
 
+// Builds the shared StyleSheet using the active theme colors
 export const createGlobalStyles = (theme: ThemeColors) =>
   StyleSheet.create({
     // --- LAYOUT ---

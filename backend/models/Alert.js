@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 
+// Defines the MongoDB schema for doctor alerts triggered by high-risk readings
 const alertSchema = new mongoose.Schema(
   {
     userId: {
@@ -53,8 +54,10 @@ const alertSchema = new mongoose.Schema(
   }
 );
 
+// Indexes alerts for fast lookup by patient, status, and newest date
 alertSchema.index({ userId: 1, createdAt: -1 });
 alertSchema.index({ status: 1, createdAt: -1 });
 alertSchema.index({ userId: 1, status: 1, createdAt: -1 });
 
+// Exports the Alert Mongoose model
 module.exports = mongoose.model('Alert', alertSchema);

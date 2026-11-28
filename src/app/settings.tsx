@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+// Maps risk group codes to their full French titles
 const GROUP_TITLES: Record<string, string> = {
   A: 'Groupe A · Prévention',
   B: 'Groupe B · Surveillance accrue',
@@ -22,6 +23,7 @@ const GROUP_TITLES: Record<string, string> = {
   E3: 'Groupe E3 · Post-partum',
 };
 
+// Displays account details, risk group, theme switcher, logout, and icon credits
 export default function SettingsScreen() {
   const { theme, setTheme, colors, globalStyles } = useTheme();
   const [email, setEmail] = useState('');

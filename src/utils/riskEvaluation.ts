@@ -14,6 +14,7 @@ interface SymptomInput {
   severity: number;
 }
 
+// Lists stroke-warning symptoms that trigger an emergency status when severe
 const SYMPTOMES_AVC = [
   'Difficulté à parler',
   'Confusion',
@@ -21,6 +22,7 @@ const SYMPTOMES_AVC = [
   "Perte d'équilibre",
 ];
 
+// Evaluates blood pressure, symptoms, and patient group to return the card risk status
 export function evaluateRisk(
   systolique: number,
   diastolique: number,

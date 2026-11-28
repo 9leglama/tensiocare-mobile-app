@@ -86,7 +86,7 @@ interface TerminalConfig {
   lines: string[];
 }
 
-// Bouton natif cohérent avec InfoForm
+// Renders a primary or outline action button matching the global theme
 function AppButton({
   label,
   onPress,
@@ -123,7 +123,7 @@ function AppButton({
   );
 }
 
-// 1) le flowchart en données
+// Defines helper constructors for yes/no, multiple-choice, and form questionnaire pages
 const yn = (id: string, text: string, o: Omit<YesNoPage, 'id' | 'type' | 'text'> = {}): YesNoPage => ({
   id,
   type: 'yesno',
@@ -305,18 +305,20 @@ PAGES.forEach((p, i) => {
   DEFAULT_NEXT[p.id] = PAGES[i + 1] ? PAGES[i + 1].id : null;
 });
 
-// 2) calcul : contexte, effets, classification
+// Converts height input in meters to centimeters when needed
 function cm(v: unknown): number {
   const n = num(v);
   return n > 0 && n < 3 ? n * 100 : n;
 }
 
+// Parses a numeric value safely and returns 0 when empty or invalid
 function num(v: unknown): number {
   if (v === undefined || v === null || v === '') return 0;
   const n = Number(String(v).replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
 }
 
+// Extracts age, BMI, and sex from questionnaire answers for branching logic
 function context(answers: Answers): ContextData {
   const profilAns = answers.profil;
   const v = profilAns && 'values' in profilAns ? profilAns.values : {};
@@ -331,6 +333,7 @@ function context(answers: Answers): ContextData {
   };
 }
 
+// Computes risk points and flags for a single answered page
 function effectsOf(page: Page, ans: Answer | undefined): { pts: number; flags: string[] } {
   const e: { pts: number; flags: string[] } = { pts: 0, flags: [] };
   if (!ans) return e;
@@ -347,6 +350,7 @@ function effectsOf(page: Page, ans: Answer | undefined): { pts: number; flags: s
   return e;
 }
 
+// Resolves the next questionnaire page ID based on the user's answer and profile context
 function nextId(page: Page, ans: Answer, ctx: ContextData): string {
   let t: GoTarget | undefined;
   if (page.type === 'yesno' && 'choice' in ans && (ans.choice === 'yes' || ans.choice === 'no')) {
@@ -359,6 +363,7 @@ function nextId(page: Page, ans: Answer, ctx: ContextData): string {
   return resolved || DEFAULT_NEXT[page.id] || 'RESULT';
 }
 
+// Aggregates total risk points and flags across all visited pages
 function collect(path: string[], answers: Answers): { pts: number; flags: Set<string> } {
   const out = { pts: 0, flags: new Set<string>() };
   for (const id of new Set(path)) {
@@ -371,6 +376,7 @@ function collect(path: string[], answers: Answers): { pts: number; flags: Set<st
   return out;
 }
 
+// Assigns a non-obstetric patient to risk group A, B, C, or D
 function classify(path: string[], answers: Answers): { group: GroupId } {
   const ctx = context(answers);
   const c = collect(path, answers);
@@ -397,6 +403,7 @@ function classify(path: string[], answers: Answers): { group: GroupId } {
   return { group };
 }
 
+// Determines the final risk group from the completed questionnaire path
 function groupOf(path: string[], answers: Answers): { group: GroupId } | null {
   for (let i = path.length - 1; i >= 0; i--) {
     const id = path[i];
@@ -408,7 +415,7 @@ function groupOf(path: string[], answers: Answers): { group: GroupId } | null {
   return null;
 }
 
-// 3) les groupes et leurs plans de suivi
+// Defines follow-up plans and thresholds for each risk group
 const GROUPS: Record<GroupId, GroupConfig> = {
   A: {
     title: 'Groupe A · Prévention',
@@ -529,6 +536,7 @@ const GROUPS: Record<GroupId, GroupConfig> = {
   },
 };
 
+// Resolves dynamic measurement frequency lines for obstetric groups
 function planLines(gid: GroupId, answers: Answers): string[] {
   const g11Ans = answers.g11;
   return GROUPS[gid].lines.map((l) => {
@@ -568,7 +576,7 @@ const TERMINAL: Record<string, TerminalConfig> = {
   },
 };
 
-// 5) les écrans
+// Renders the top progress bar for the onboarding questionnaire
 function Progress({ value }: { value: number }) {
   const { globalStyles } = useTheme();
   return (
@@ -578,6 +586,7 @@ function Progress({ value }: { value: number }) {
   );
 }
 
+// Renders the onboarding welcome screen with start and login actions
 function HomePage({ onStart }: { onStart: () => void }) {
   const { globalStyles } = useTheme();
   return (
@@ -606,6 +615,7 @@ interface AskOption<T> {
   variant?: 'primary' | 'outline';
 }
 
+// Renders a yes/no or multiple-choice question screen
 function AskPage<T>({
   text,
   body,
@@ -645,6 +655,7 @@ function AskPage<T>({
   );
 }
 
+// Renders a validated form step for account credentials or physical profile
 function FormPage({
   text,
   fields,
@@ -736,6 +747,7 @@ function FormPage({
   );
 }
 
+// Displays a summary card listing the patient's group plan or stop notice
 function ResultBox({ title, lines }: { title: string; lines: string[] }) {
   const { globalStyles } = useTheme();
   return (
@@ -750,6 +762,7 @@ function ResultBox({ title, lines }: { title: string; lines: string[] }) {
   );
 }
 
+// Displays the assigned group plan and registers the new patient via POST /api/auth/register
 function ResultPage({
   id,
   path,
@@ -842,7 +855,7 @@ function ResultPage({
   );
 }
 
-// 6) l'app : 2 états
+// Orchestrates the multi-step onboarding questionnaire and account registration flow
 export default function Registration() {
   const { globalStyles } = useTheme();
   const [path, setPath] = useState<string[]>([]);

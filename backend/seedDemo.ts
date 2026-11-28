@@ -6,6 +6,7 @@ import HealthLog from './models/HealthLog';
 import User from './models/User';
 import { evaluateRisk } from './utils/riskEvaluation';
 
+// Lists the eight tracked symptoms matching the mobile form
 const SYMPTOMS_LIST = [
   'Maux de tête',
   'Vertiges',
@@ -17,6 +18,7 @@ const SYMPTOMS_LIST = [
   "Perte d'équilibre",
 ];
 
+// Builds a full symptom array with optional active severities
 function buildSymptoms(active: Record<string, number> = {}) {
   return SYMPTOMS_LIST.map((symptom) => {
     const severity = active[symptom] ?? 0;
@@ -28,6 +30,7 @@ function buildSymptoms(active: Record<string, number> = {}) {
   });
 }
 
+// Creates a Date offset by a given number of days in the past
 function daysAgo(days: number, hour = 9, minute = 0): Date {
   const d = new Date();
   d.setDate(d.getDate() - days);
@@ -44,6 +47,7 @@ interface DemoReading {
   activeSymptoms?: Record<string, number>;
 }
 
+// Holds sample multi-day readings used to populate the demo account
 const DEMO_READINGS: DemoReading[] = [
   { daysBack: 11, hour: 8, systolique: 118, dyastolique: 76, pouls: 68 },
   { daysBack: 10, hour: 9, systolique: 122, dyastolique: 78, pouls: 71 },
@@ -73,6 +77,7 @@ const DEMO_READINGS: DemoReading[] = [
   { daysBack: 0, hour: 8, systolique: 124, dyastolique: 79, pouls: 70 },
 ];
 
+// Resets the target demo user's logs and alerts and seeds fresh sample data
 async function run() {
   const MONGO_URI = process.env.MONGO_URI;
   if (!MONGO_URI) {

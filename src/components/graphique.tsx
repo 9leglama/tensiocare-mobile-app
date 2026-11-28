@@ -13,8 +13,10 @@ interface Mesure {
   heure: string;
 }
 
+// Limits the number of X-axis date labels shown on the chart
 const MAX_LABELS = 5;
 
+// Renders a systolic and diastolic blood pressure trend chart from historical logs
 export default function Graphique() {
   const { colors, globalStyles } = useTheme();
   const { width: windowWidth } = useWindowDimensions();

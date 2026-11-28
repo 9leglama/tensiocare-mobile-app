@@ -17,7 +17,7 @@ interface SymptomFormValues {
   onBack: () => void;
 }
 
-// give attribution to https://www.flaticon.com/authors/magnific
+// Maps each symptom name to its local Flaticon illustration
 const SYMPTOM_ICONS: Record<string, any> = {
   'Maux de tête': require('@/assets/images/symptoms/headache.png'),
   Vertiges: require('@/assets/images/symptoms/dizzy.png'),
@@ -29,6 +29,7 @@ const SYMPTOM_ICONS: Record<string, any> = {
   "Perte d'équilibre": require('@/assets/images/symptoms/weakness.png'),
 };
 
+// Renders a single symptom step with Yes/No selection and severity slider
 function SymptomForm({ symptom, onSubmit, onBack }: SymptomFormValues) {
   const { colors, globalStyles } = useTheme();
   const { width } = useWindowDimensions();

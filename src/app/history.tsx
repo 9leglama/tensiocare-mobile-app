@@ -34,8 +34,10 @@ interface HealthLog {
   symptoms?: SymptomEntry[];
 }
 
+// Sets how many readings load per page in the history list
 const PAGE_SIZE = 20;
 
+// Formats a reading timestamp into a readable French-Canadian date and time
 function formatDate(item: HealthLog): string {
   const raw = item.recordedAt || item.createdAt || item.tension?.timestamp;
   if (!raw) return 'Date inconnue';
@@ -53,6 +55,7 @@ function formatDate(item: HealthLog): string {
   return `${datePart} · ${hours}:${minutes}`;
 }
 
+// Displays a paginated list of past blood pressure readings, symptoms, and alert flags
 export default function HistoryScreen() {
   const { colors, globalStyles } = useTheme();
   const [logs, setLogs] = useState<HealthLog[]>([]);

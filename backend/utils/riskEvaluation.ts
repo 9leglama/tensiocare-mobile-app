@@ -21,6 +21,7 @@ export interface RiskEvaluationResult {
   activeSymptoms: ActiveSymptom[];
 }
 
+// Lists stroke-warning symptoms that trigger an emergency alert when severe
 const SYMPTOMES_AVC = [
   'Difficulté à parler',
   'Confusion',
@@ -28,6 +29,7 @@ const SYMPTOMES_AVC = [
   "Perte d'équilibre",
 ];
 
+// Evaluates blood pressure, symptoms, and patient group to determine risk level and alert triggers
 export function evaluateRisk(
   systolique: number,
   diastolique: number,

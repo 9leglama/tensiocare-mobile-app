@@ -12,10 +12,12 @@ import HealthLog from './models/HealthLog';
 import User from './models/User';
 import { evaluateRisk } from './utils/riskEvaluation';
 
+// Initializes the Express server with CORS and JSON parsing
 const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Loads required environment variables for database, auth, and port
 const MONGO_URI = process.env.MONGO_URI;
 const JWT_SECRET = process.env.JWT_SECRET;
 const PORT = process.env.PORT || 5000;
@@ -25,11 +27,13 @@ if (!MONGO_URI || !JWT_SECRET) {
   process.exit(1);
 }
 
+// Connects Mongoose to MongoDB Atlas
 mongoose
   .connect(MONGO_URI)
   .then(() => console.log('MongoDB connected'))
   .catch((err) => console.error('MongoDB error:', err));
 
+// Reports server and database connection status for health checks
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
     status: 'ok',
@@ -37,7 +41,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   });
 });
 
-// 1. Register patient + save questionnaire results
+// Registers a new patient account and saves onboarding questionnaire results
 app.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
     const { email, password, profile, group, registrationAnswers } = req.body;
@@ -81,7 +85,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
   }
 });
 
-// 2. Login + return patient profile and historical logs
+// Authenticates a patient and returns their JWT token, profile, and history
 app.post('/api/auth/login', async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
@@ -114,7 +118,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   }
 });
 
-// 3. Save a new blood pressure + symptoms entry and auto-create doctor alert if needed (Protected)
+// Saves a new blood pressure reading and creates a MongoDB doctor alert when high-risk
 app.post('/api/logs', auth, async (req: AuthRequest, res: Response) => {
   try {
     const { tension, symptoms } = req.body;
@@ -182,7 +186,7 @@ app.post('/api/logs', auth, async (req: AuthRequest, res: Response) => {
   }
 });
 
-// 4. Fetch historical logs for the logged-in patient (Protected)
+// Returns all historical readings for the logged-in patient
 app.get('/api/logs', auth, async (req: AuthRequest, res: Response) => {
   try {
     const logs = await HealthLog.find({ userId: req.userId }).sort({ recordedAt: -1 });
@@ -193,7 +197,7 @@ app.get('/api/logs', auth, async (req: AuthRequest, res: Response) => {
   }
 });
 
-// 5. Fetch alerts sent for the logged-in patient (Protected)
+// Returns all doctor alerts triggered by the logged-in patient
 app.get('/api/alerts/mine', auth, async (req: AuthRequest, res: Response) => {
   try {
     const alerts = await Alert.find({ userId: req.userId }).sort({ createdAt: -1 });
@@ -204,7 +208,7 @@ app.get('/api/alerts/mine', auth, async (req: AuthRequest, res: Response) => {
   }
 });
 
-// 6. Doctor API: List alerts across granted patients (or all patients)
+// Lists patient alerts for the doctor portal with optional patient and status filters
 app.get('/api/doctor/alerts', doctorAuth, async (req: Request, res: Response) => {
   try {
     const filter: Record<string, unknown> = {};
@@ -259,7 +263,7 @@ app.get('/api/doctor/alerts', doctorAuth, async (req: Request, res: Response) =>
   }
 });
 
-// 7. Doctor API: Update alert status (read / acknowledged / resolved) and optional doctor note
+// Updates an alert's review status and optional doctor note
 app.patch('/api/doctor/alerts/:id', doctorAuth, async (req: Request, res: Response) => {
   try {
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -306,6 +310,7 @@ app.patch('/api/doctor/alerts/:id', doctorAuth, async (req: Request, res: Respon
   }
 });
 
+// Returns the logged-in patient's email, group, and profile
 app.get('/api/auth/me', auth, async (req: AuthRequest, res: Response) => {
   try {
     const user = await User.findById(req.userId).select('email group profile');
@@ -319,6 +324,7 @@ app.get('/api/auth/me', auth, async (req: AuthRequest, res: Response) => {
   }
 });
 
+// Starts the HTTP server on the configured port
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { SafeAreaView, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import SymptomForm from '../components/symptomForm';
 
+// Lists the eight symptoms prompted after blood pressure entry
 const SYMPTOMS_LIST = [
   'Maux de tête',
   'Vertiges',
@@ -24,17 +25,20 @@ interface TensionField {
   max: number;
 }
 
+// Defines allowed min/max bounds for systolic, diastolic, and pulse inputs
 const TENSION_FIELDS: TensionField[] = [
   { key: 'systolique', label: 'Systolique', unit: 'mmHg', min: 60, max: 280 },
   { key: 'dyastolique', label: 'Diastolique', unit: 'mmHg', min: 30, max: 180 },
   { key: 'pouls', label: 'Pouls', unit: 'bpm', min: 30, max: 220 },
 ];
 
+// Parses a numeric text input string supporting comma or dot decimals
 function parseNum(v: string | undefined): number {
   if (!v || v.trim() === '') return NaN;
   return Number(v.replace(',', '.'));
 }
 
+// Formats the current date and time for display on the entry screen
 function formatDisplayDateTime(date: Date): string {
   const datePart = date.toLocaleDateString('fr-CA', {
     year: 'numeric',
@@ -47,6 +51,7 @@ function formatDisplayDateTime(date: Date): string {
   return `${datePart} · ${hours}:${minutes}`;
 }
 
+// Collects blood pressure and symptom responses and submits them to POST /api/logs
 export default function InfoForm() {
   const { globalStyles } = useTheme();
   const [currentSymptom, setCurrentSymptom] = useState(0);

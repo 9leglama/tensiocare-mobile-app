@@ -5,6 +5,7 @@ import { SafeAreaView, ScrollView, Text, TouchableOpacity, View } from 'react-na
 import Graphique from '../components/graphique';
 import RiskCard from '../components/riskCard';
 
+// Renders the main dashboard with risk status, trend chart, and navigation buttons
 export default function Home() {
   const { globalStyles } = useTheme();
 
