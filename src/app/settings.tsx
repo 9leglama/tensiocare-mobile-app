@@ -148,7 +148,7 @@ export default function SettingsScreen() {
         <TouchableOpacity
           style={[globalStyles.button, { marginTop: 24 }]}
           activeOpacity={0.75}
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         >
           <Text style={globalStyles.buttonText}>Retour</Text>
         </TouchableOpacity>

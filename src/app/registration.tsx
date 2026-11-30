@@ -803,6 +803,8 @@ function ResultPage({
     const ctx = context(answers);
     const profilVals = answers.profil && 'values' in answers.profil ? answers.profil.values : {};
     const compteVals = answers.compte && 'values' in answers.compte ? answers.compte.values : {};
+    // Keeps the account form (email and plain-text password) out of the stored questionnaire answers
+    const { compte: _compte, ...medicalAnswers } = answers;
 
     try {
       const res = await fetch(`${API_URL}/auth/register`, {
@@ -819,7 +821,7 @@ function ResultPage({
             weight: num(profilVals.weight),
             height: cm(profilVals.height),
           },
-          registrationAnswers: answers,
+          registrationAnswers: medicalAnswers,
         }),
       });
 

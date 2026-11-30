@@ -225,7 +225,7 @@ export default function HistoryScreen() {
           <TouchableOpacity
             style={[globalStyles.button, { marginTop: 0 }]}
             activeOpacity={0.75}
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
           >
             <Text style={globalStyles.buttonText}>Retour</Text>
           </TouchableOpacity>

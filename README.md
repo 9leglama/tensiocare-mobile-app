@@ -7,7 +7,7 @@ TensioCare is a cross-platform mobile and web application built with Expo, React
 - Personalized onboarding and risk classification: Multi-step health questionnaire that assigns patients to a clinical follow-up group (`A`, `B`, `C`, `D`, `E1`, `E2`, or `E3`) based on age, BMI, medical history, and obstetric factors.
 - Blood pressure and symptom logging: Records systolic, diastolic, and pulse measurements alongside 8 tracked symptoms (Maux de tête, Vertiges, Troubles de la vision, Fatigue musculaire, Picotements, Difficulté à parler, Confusion, Perte d'équilibre).
 - Automated risk evaluation and doctor alerts: Evaluates each reading against standard and obstetric thresholds (`E1`–`E3`) plus severe stroke-warning symptoms. High-risk readings (`eleve` and `urgence`) automatically create an alert document in MongoDB's `alerts` collection.
-- Doctor portal synchronization: Displays live MongoDB alert status (`unread`, `read`, `acknowledged`, `resolved`) and any `doctorNote` on the patient's home screen `RiskCard`.
+- Doctor portal synchronization: Displays live MongoDB alert status (`unread`, `read`, `acknowledged`, `resolved`) and any `doctorNote` on the patient's home screen `RiskCard`, plus direct messaging between the patient and their doctor via the `messages` collection.
 - Trend chart and paginated history: Plots systolic and diastolic blood pressure over time (`react-native-chart-kit`) and lists past measurements with active symptoms and alert indicators.
 - Authentication and themes: JWT-based authentication stored via `expo-secure-store` (native) or `localStorage` (web), with light and dark theme support.
 
@@ -26,11 +26,13 @@ TensioCare is a cross-platform mobile and web application built with Expo, React
 tensiocare/
 ├── src/
 │   ├── app/
+│   │   ├── +html.tsx            # Root HTML and PWA metadata for static web export
 │   │   ├── _layout.tsx          # Root Stack navigator and ThemeProvider
 │   │   ├── index.tsx            # Auth gate (redirects to /home or /login)
 │   │   ├── login.tsx            # Patient login screen
 │   │   ├── registration.tsx     # Onboarding questionnaire and group classification
-│   │   ├── home.tsx             # Main dashboard (RiskCard, Graphique, navigation)
+│   │   ├── home.tsx             # Main dashboard (RiskCard, Graphique, messages, navigation)
+│   │   ├── messages.tsx         # Patient-doctor messaging screen
 │   │   ├── form.tsx             # Blood pressure and 8-symptom entry form
 │   │   ├── history.tsx          # Paginated reading history with alert highlights
 │   │   └── settings.tsx         # Account info, risk group, theme toggle, logout
@@ -53,7 +55,8 @@ tensiocare/
     ├── models/
     │   ├── User.js              # Mongoose User model (`users`)
     │   ├── HealthLog.js         # Mongoose HealthLog model (`healthlogs`)
-    │   └── Alert.js             # Mongoose Alert model (`alerts`)
+    │   ├── Alert.js             # Mongoose Alert model (`alerts`)
+    │   └── Message.js           # Mongoose Message model (`messages`)
     └── utils/
         └── riskEvaluation.ts    # Server-side risk evaluation and alert triggers
 ```
@@ -117,6 +120,10 @@ npm run seed -- <demo-account-email>
 | `POST` | `/api/logs` | Patient JWT | Saves a reading and creates a MongoDB alert when high-risk |
 | `GET` | `/api/logs` | Patient JWT | Fetches historical readings for the logged-in patient |
 | `GET` | `/api/alerts/mine` | Patient JWT | Fetches alerts and doctor review statuses for the patient |
+| `GET` | `/api/messages/mine` | Patient JWT | Fetches the patient-doctor conversation (oldest first) |
+| `GET` | `/api/messages/mine/unread-count` | Patient JWT | Returns unread doctor message count (`{ count }`) |
+| `POST` | `/api/messages/mine` | Patient JWT | Sends a new patient message (`{ text }`, max 1000 chars) |
+| `PATCH` | `/api/messages/mine/read` | Patient JWT | Marks unread doctor messages as read |
 | `GET` | `/api/doctor/alerts` | `x-api-key` | Lists alerts (filters: `userId`, `userIds`, `status`, `limit`) |
 | `PATCH` | `/api/doctor/alerts/:id` | `x-api-key` | Updates alert `status` (`read`, `acknowledged`, `resolved`) and `doctorNote` |
 
@@ -127,11 +134,13 @@ The doctor web portal communicates with the mobile app through the shared MongoD
 - `users`: Patient accounts (`email` stored lowercase and unique-indexed, `group`, `profile`, `registrationAnswers`, `createdAt`). Exclude `passwordHash` when querying.
 - `healthlogs`: Readings linked via `userId` (`tension: { systolique, dyastolique, pouls }`, `symptoms`, `riskLevel`, `alertSent`, `alertId`, `recordedAt`).
 - `alerts`: High-risk notifications linked via `userId` and `healthLogId` (`patientEmail`, `tension`, `activeSymptoms`, `triggers`, `status`, `readAt`, `acknowledgedAt`, `resolvedAt`, `doctorNote`, `createdAt`). Updating `status` or `doctorNote` reflects automatically in the patient's mobile app.
+- `messages`: Patient-doctor chat messages linked via `userId` (`sender: 'patient' | 'doctor'`, `text`, `doctorId`, `doctorName`, `readAt`, `createdAt`), indexed chronologically per patient.
 
 ## Deployment
 
 - Backend (Render): Deploy as a Node Web Service with Root Directory `backend`, Build Command `npm install`, Start Command `npm start`, and `MONGO_URI`, `JWT_SECRET`, and `DOCTOR_API_KEY` configured under Environment Variables. Allow Render connections in MongoDB Atlas Network Access (`0.0.0.0/0`).
-- Android APK (EAS Build): Set `API_URL` in `src/utils/api.ts` to your Render URL (`https://<service>.onrender.com/api`) and run `npx eas-cli@latest build --platform android --profile preview`.
+- Android APK (EAS Build): Set `API_URL` in `src/utils/api.ts` (or `EXPO_PUBLIC_API_URL`) to your Render URL (`https://<service>.onrender.com/api`) and run `npx eas-cli@latest build --platform android --profile preview`.
+- Static Web Export (PWA): Run `EXPO_PUBLIC_API_URL=/api WEB_BASE_URL=/patient npx expo export --platform web` to generate the static web build hosted under a sub-folder (for example `/patient` on the doctor portal server).
 
 ## Verification
 

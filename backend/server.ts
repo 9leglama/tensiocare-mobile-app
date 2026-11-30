@@ -9,6 +9,7 @@ import auth, { AuthRequest } from './middleware/auth';
 import doctorAuth from './middleware/doctorAuth';
 import Alert from './models/Alert';
 import HealthLog from './models/HealthLog';
+import Message from './models/Message';
 import User from './models/User';
 import { evaluateRisk } from './utils/riskEvaluation';
 
@@ -60,12 +61,15 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
+    // Drops the account form (email and plain-text password) before storing the questionnaire answers
+    const { compte: _compte, ...medicalAnswers } = registrationAnswers || {};
+
     const user = await User.create({
       email,
       passwordHash,
       profile,
       group,
-      registrationAnswers,
+      registrationAnswers: medicalAnswers,
     });
 
     const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' });
@@ -202,6 +206,75 @@ app.get('/api/alerts/mine', auth, async (req: AuthRequest, res: Response) => {
   try {
     const alerts = await Alert.find({ userId: req.userId }).sort({ createdAt: -1 });
     res.json(alerts);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// Returns the logged-in patient's conversation with the doctor, oldest message first
+app.get('/api/messages/mine', auth, async (req: AuthRequest, res: Response) => {
+  try {
+    const messages = await Message.find({ userId: req.userId }).sort({ createdAt: 1 });
+    res.json(messages);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// Returns how many doctor messages the logged-in patient has not read yet
+app.get('/api/messages/mine/unread-count', auth, async (req: AuthRequest, res: Response) => {
+  try {
+    const count = await Message.countDocuments({
+      userId: req.userId,
+      sender: 'doctor',
+      readAt: null,
+    });
+    res.json({ count });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// Saves a new message from the logged-in patient to the doctor
+app.post('/api/messages/mine', auth, async (req: AuthRequest, res: Response) => {
+  try {
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!text) {
+      return res.status(400).json({ error: 'Le message est vide.' });
+    }
+    if (text.length > 1000) {
+      return res.status(400).json({ error: 'Message trop long (1000 caractères maximum).' });
+    }
+
+    const user = await User.findById(req.userId).select('_id');
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const created = await Message.create({
+      userId: user._id,
+      sender: 'patient',
+      text,
+    });
+
+    res.status(201).json(created);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Server error';
+    res.status(500).json({ error: message });
+  }
+});
+
+// Marks the doctor's messages as read by the logged-in patient
+app.patch('/api/messages/mine/read', auth, async (req: AuthRequest, res: Response) => {
+  try {
+    const result = await Message.updateMany(
+      { userId: req.userId, sender: 'doctor', readAt: null },
+      { $set: { readAt: new Date() } }
+    );
+    res.json({ updated: result.modifiedCount });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Server error';
     res.status(500).json({ error: message });

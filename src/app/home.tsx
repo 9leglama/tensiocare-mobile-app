@@ -17,6 +17,9 @@ const DAILY_TARGETS: Record<string, number> = {
   E3: 2,
 };
 
+// Sets how often the unread doctor message count refreshes while the dashboard is open
+const MESSAGES_REFRESH_MS = 15000;
+
 // Checks whether a timestamp falls on the user's current local calendar day
 function isToday(rawDate: unknown): boolean {
   if (!rawDate) return false;
@@ -30,12 +33,13 @@ function isToday(rawDate: unknown): boolean {
   );
 }
 
-// Renders the main dashboard with risk status, trend chart, and navigation buttons
+// Renders the main dashboard with risk status, trend chart, doctor messages, and navigation buttons
 export default function Home() {
-  const { globalStyles } = useTheme();
+  const { colors, globalStyles } = useTheme();
   const [dailyProgress, setDailyProgress] = useState<{ count: number; target: number } | null>(
     null
   );
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -72,9 +76,30 @@ export default function Home() {
         }
       };
 
+      const loadUnreadMessages = async () => {
+        try {
+          const token = await getToken();
+          if (!token) return;
+
+          const res = await fetch(`${API_URL}/messages/mine/unread-count`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!isActive || !res.ok) return;
+
+          const data = await res.json();
+          setUnreadMessages(Number(data?.count) || 0);
+        } catch (err) {
+          console.error('Failed to load unread message count:', err);
+        }
+      };
+
       loadProgress();
+      loadUnreadMessages();
+      const messagesTimer = setInterval(loadUnreadMessages, MESSAGES_REFRESH_MS);
+
       return () => {
         isActive = false;
+        clearInterval(messagesTimer);
       };
     }, [])
   );
@@ -82,6 +107,9 @@ export default function Home() {
   const buttonLabel = dailyProgress
     ? `Prendre ma tension (${dailyProgress.count}/${dailyProgress.target})`
     : 'Prendre ma tension';
+
+  const messagesLabel =
+    unreadMessages > 0 ? `Messages du médecin (${unreadMessages})` : 'Messages du médecin';
 
   return (
     <SafeAreaView style={globalStyles.screen}>
@@ -105,6 +133,26 @@ export default function Home() {
         <View style={{ width: '100%', marginBottom: 16 }}>
           <Graphique />
         </View>
+
+        <TouchableOpacity
+          style={[
+            globalStyles.buttonOutline,
+            globalStyles.buttonCompact,
+            { marginBottom: 14 },
+            unreadMessages > 0 && { borderColor: colors.primary },
+          ]}
+          activeOpacity={0.75}
+          onPress={() => router.push('/messages')}
+        >
+          <Text
+            style={[
+              globalStyles.buttonOutlineText,
+              unreadMessages > 0 && { color: colors.primary },
+            ]}
+          >
+            {messagesLabel}
+          </Text>
+        </TouchableOpacity>
 
         <View style={globalStyles.row}>
           <TouchableOpacity
