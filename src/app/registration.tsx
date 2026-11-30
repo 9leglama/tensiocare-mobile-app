@@ -593,7 +593,7 @@ function HomePage({ onStart }: { onStart: () => void }) {
     <ScrollView contentContainerStyle={globalStyles.scrollCenter}>
       <View style={{ width: '100%', marginBottom: 28 }}>
         <Text style={[globalStyles.title, { textAlign: 'center', marginBottom: 12 }]}>
-          Suivi de l'hypertension
+          Suivi de l&apos;hypertension
         </Text>
         <Text style={[globalStyles.body, { textAlign: 'center' }]}>
           Quelques questions pour créer votre plan de suivi personnalisé.
