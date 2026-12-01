@@ -827,14 +827,14 @@ function ResultPage({
 
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Registration failed');
+        alert(data.error || "Échec de l'inscription.");
         return;
       }
 
       await saveToken(data.token);
       router.replace('/home');
     } catch {
-      alert('Could not connect to server.');
+      alert('Impossible de se connecter au serveur.');
     } finally {
       setIsSubmitting(false);
     }

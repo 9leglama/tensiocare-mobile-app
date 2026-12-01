@@ -6,13 +6,12 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
-  Platform,
-  SafeAreaView,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 interface ChatMessage {
   _id: string;
@@ -212,11 +211,8 @@ export default function MessagesScreen() {
   };
 
   return (
-    <SafeAreaView style={globalStyles.screen}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+    <SafeAreaView style={globalStyles.screen} edges={['top', 'bottom', 'left', 'right']}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={{ flex: 1, paddingHorizontal: 24, paddingTop: 24 }}>
           <View style={[globalStyles.row, { marginBottom: 12 }]}>
             <TouchableOpacity

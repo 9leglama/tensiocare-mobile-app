@@ -90,7 +90,7 @@ function SymptomForm({ symptom, onSubmit, onBack }: SymptomFormValues) {
           <Text
             style={hasSymptom === true ? globalStyles.buttonText : globalStyles.buttonOutlineText}
           >
-            Yes
+            Oui
           </Text>
         </TouchableOpacity>
 
@@ -106,7 +106,7 @@ function SymptomForm({ symptom, onSubmit, onBack }: SymptomFormValues) {
           <Text
             style={hasSymptom === false ? globalStyles.buttonText : globalStyles.buttonOutlineText}
           >
-            No
+            Non
           </Text>
         </TouchableOpacity>
       </View>
@@ -121,7 +121,7 @@ function SymptomForm({ symptom, onSubmit, onBack }: SymptomFormValues) {
               !isSliderActive && { color: colors.disabledText },
             ]}
           >
-            Severity
+            Intensité
           </Text>
           <Text
             style={[
@@ -154,7 +154,7 @@ function SymptomForm({ symptom, onSubmit, onBack }: SymptomFormValues) {
           activeOpacity={0.75}
           onPress={onBack}
         >
-          <Text style={globalStyles.buttonOutlineText}>Back</Text>
+          <Text style={globalStyles.buttonOutlineText}>Retour</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -168,7 +168,7 @@ function SymptomForm({ symptom, onSubmit, onBack }: SymptomFormValues) {
           disabled={!isValid}
           onPress={handleSubmit}
         >
-          <Text style={globalStyles.buttonText}>Continue</Text>
+          <Text style={globalStyles.buttonText}>Continuer</Text>
         </TouchableOpacity>
       </View>
     </View>

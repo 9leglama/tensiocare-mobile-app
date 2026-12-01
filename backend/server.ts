@@ -48,15 +48,15 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     const { email, password, profile, group, registrationAnswers } = req.body;
     
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ error: 'Invalid email format' });
+      return res.status(400).json({ error: 'Format de courriel invalide.' });
     }
     if (!password || password.length < 8) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+      return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 8 caractères.' });
     }
 
     const existing = await User.findOne({ email });
     if (existing) {
-      return res.status(400).json({ error: 'Email already registered' });
+      return res.status(400).json({ error: 'Ce courriel est déjà utilisé.' });
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
@@ -95,12 +95,12 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     const { email, password } = req.body;
     const user = await User.findOne({ email });
     if (!user) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
     }
 
     const isMatch = await bcrypt.compare(password, user.passwordHash);
     if (!isMatch) {
-      return res.status(401).json({ error: 'Invalid credentials' });
+      return res.status(401).json({ error: 'Courriel ou mot de passe incorrect.' });
     }
 
     const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '7d' });
@@ -127,7 +127,7 @@ app.post('/api/logs', auth, async (req: AuthRequest, res: Response) => {
   try {
     const { tension, symptoms } = req.body;
     if (!tension) {
-      return res.status(400).json({ error: 'Missing tension data' });
+      return res.status(400).json({ error: 'Données de tension manquantes.' });
     }
 
     const systolique = Number(tension.systolique);
@@ -135,12 +135,12 @@ app.post('/api/logs', auth, async (req: AuthRequest, res: Response) => {
     const pouls = Number(tension.pouls);
 
     if (!Number.isFinite(systolique) || !Number.isFinite(dyastolique) || !Number.isFinite(pouls)) {
-      return res.status(400).json({ error: 'Invalid tension values' });
+      return res.status(400).json({ error: 'Valeurs de tension invalides.' });
     }
 
     const user = await User.findById(req.userId).select('email group');
     if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+      return res.status(404).json({ error: 'Utilisateur introuvable.' });
     }
 
     const normalizedSymptoms = Array.isArray(symptoms) ? symptoms : [];
